@@ -1,0 +1,174 @@
+DICCIONARIO DE DATOS
+Chatbot de Alta de Proveedores - Constructora SRL
+========================================================================
+
+
+1. ENTIDAD: PROVEEDOR
+------------------------------------------------------------------------
+Representa a cada empresa que se da de alta como proveedor de
+Constructora SRL. Es la unica entidad del sistema y se persiste en el
+archivo data/proveedores.csv, donde cada fila corresponde a un
+proveedor registrado.
+
+Campo: Razon Social
+  Nombre en CSV: razon_social
+  Tipo de dato: Texto (string)
+  Formato / Validacion: Solo letras (incluye tildes y ñ), espacios y
+    numeros. No admite simbolos (-, ., &, etc.)
+  Obligatorio: Si
+  Descripcion: Nombre legal de la empresa proveedora. Se usa como
+    clave de unicidad secundaria: no puede repetirse (comparacion
+    insensible a mayusculas/minusculas).
+
+Campo: CUIT
+  Nombre en CSV: cuit
+  Tipo de dato: Texto numerico (string de 11 digitos)
+  Formato / Validacion: Exactamente 11 digitos numericos. Se aceptan
+    guiones o puntos al ingresarlo, pero se normalizan y almacenan
+    sin separadores.
+  Obligatorio: Si
+  Descripcion: Clave de identificacion tributaria unica de la
+    empresa. Es la clave primaria de unicidad del proveedor: no
+    puede repetirse.
+
+Campo: Tipo de Servicio
+  Nombre en CSV: tipo_servicio
+  Tipo de dato: Texto (string), valor controlado
+  Formato / Validacion: Uno de tres valores fijos: Materiales,
+    Transporte, Servicios de obra.
+  Obligatorio: Si
+  Descripcion: Categoria que clasifica el rubro que ofrece el
+    proveedor, seleccionada por el usuario mediante un menu numerico
+    (1, 2 o 3).
+
+
+2. VARIABLES DE CONFIGURACION DEL SISTEMA
+------------------------------------------------------------------------
+Variables globales definidas al inicio del programa, que no se
+persisten sino que controlan el comportamiento del chatbot durante
+toda la ejecucion.
+
+  CARPETA_SRC
+    Tipo de dato: string (ruta)
+    Descripcion: Ruta absoluta de la carpeta donde se encuentra
+      main.py, calculada dinamicamente en tiempo de ejecucion.
+
+  CARPETA_RAIZ
+    Tipo de dato: string (ruta)
+    Descripcion: Ruta absoluta de la carpeta raiz del proyecto (un
+      nivel por encima de src/).
+
+  CARPETA_DATA
+    Tipo de dato: string (ruta)
+    Descripcion: Ruta absoluta de la carpeta data/, donde se
+      almacena la base de datos.
+
+  ARCHIVO_BD
+    Tipo de dato: string (ruta)
+    Descripcion: Ruta absoluta completa del archivo proveedores.csv.
+
+  ENCABEZADOS
+    Tipo de dato: lista de strings
+    Descripcion: Define los nombres de columna del CSV:
+      ["razon_social", "cuit", "tipo_servicio"].
+
+  PALABRA_SALIDA
+    Tipo de dato: string
+    Descripcion: Palabra clave ("salir") que el usuario puede
+      escribir en cualquier punto del flujo para cancelar el proceso.
+
+  OPCIONES_SERVICIO
+    Tipo de dato: diccionario (string -> string)
+    Descripcion: Mapea las opciones numericas del menu ("1", "2",
+      "3") a su valor textual correspondiente (Materiales,
+      Transporte, Servicios de obra).
+
+  PATRON_RAZON_SOCIAL
+    Tipo de dato: expresion regular
+    Descripcion: Patron utilizado para validar que la Razon Social
+      contenga unicamente letras, espacios y numeros.
+
+
+3. VARIABLES DE FLUJO (EN MEMORIA, DURANTE LA EJECUCION)
+------------------------------------------------------------------------
+Variables locales que se generan, validan y transportan entre
+funciones durante una ejecucion del programa, antes de persistirse
+en el CSV.
+
+  valor
+    Tipo de dato: string
+    Funcion donde se origina: pedir_razon_social, pedir_cuit,
+      pedir_tipo_servicio
+    Descripcion: Dato crudo ingresado por el usuario en cada
+      input(), antes de validar.
+
+  razon_social
+    Tipo de dato: string
+    Funcion donde se origina: verificar_razon_social_disponible()
+    Descripcion: Razon Social ya validada (formato correcto) y
+      confirmada como no duplicada.
+
+  cuit
+    Tipo de dato: string (11 digitos)
+    Funcion donde se origina: verificar_cuit_disponible()
+    Descripcion: CUIT ya normalizado (solo digitos), validado en
+      formato y confirmado como no duplicado.
+
+  cuit_normalizado
+    Tipo de dato: string (11 digitos) o None
+    Funcion donde se origina: normalizar_cuit()
+    Descripcion: Resultado de aplicar la limpieza de separadores al
+      CUIT ingresado; None si no cumple el formato de 11 digitos.
+
+  tipo_servicio
+    Tipo de dato: string
+    Funcion donde se origina: pedir_tipo_servicio()
+    Descripcion: Valor textual del tipo de servicio, obtenido al
+      traducir la opcion numerica elegida mediante OPCIONES_SERVICIO.
+
+  existente
+    Tipo de dato: diccionario o None
+    Funcion donde se origina: proveedor_ya_registrado(),
+      razon_social_ya_registrada()
+    Descripcion: Registro completo del proveedor encontrado en la
+      base, si la busqueda por CUIT o Razon Social tuvo coincidencia.
+
+
+4. ESTRUCTURAS DE DATOS INTERMEDIAS
+------------------------------------------------------------------------
+
+  Lista de proveedores
+    Tipo de dato: Lista de diccionarios
+    Descripcion: Resultado de cargar_proveedores(): representa el
+      contenido completo del CSV en memoria, donde cada diccionario
+      tiene las claves razon_social, cuit y tipo_servicio. Se
+      recalcula cada vez que se necesita validar un dato contra la
+      base.
+
+  Registro de proveedor
+    Tipo de dato: Diccionario (dict)
+    Descripcion: Cada elemento individual de la lista anterior;
+      representa una fila del CSV con sus tres campos como pares
+      clave-valor.
+
+
+5. RESUMEN DE RELACIONES Y REGLAS DE INTEGRIDAD
+------------------------------------------------------------------------
+El sistema maneja una unica entidad (Proveedor) sin relaciones con
+otras tablas, dado el alcance acotado del chatbot al proceso de Alta
+de Proveedores. Las reglas de integridad aplicadas son:
+
+  - Unicidad por CUIT: no puede existir mas de un registro con el
+    mismo valor en cuit.
+
+  - Unicidad por Razon Social: no puede existir mas de un registro
+    con el mismo valor en razon_social, comparado sin distinguir
+    mayusculas/minusculas.
+
+  - Persistencia incremental: cada alta exitosa agrega una fila
+    nueva al final del CSV (registrar_proveedor()), sin modificar ni
+    eliminar registros existentes.
+
+  - Inicializacion: si el archivo proveedores.csv no existe al
+    arrancar el programa, se crea automaticamente con la fila de
+    encabezados (ENCABEZADOS) antes de procesar la primera alta.
